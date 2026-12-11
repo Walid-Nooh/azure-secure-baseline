@@ -50,6 +50,20 @@ To remove everything:
 terraform destroy
 ```
 
+## Variables
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `resource_group_name` | `rg-secure-baseline` | Name of the resource group |
+| `location` | `uksouth` | Azure region |
+| `vnet_address_space` | `["10.0.0.0/16"]` | Address space of the VNet |
+| `app_subnet_prefix` | `10.0.1.0/24` | App subnet range |
+| `mgmt_subnet_prefix` | `10.0.2.0/24` | Management subnet range, and the only source allowed to SSH to the app subnet |
+
+## Outputs
+
+The configuration outputs the resource group name, VNet name, and the app and management subnet IDs.
+
 ## Notes
 
 - The provider block sets `resource_provider_registrations = "none"`. This skips automatic registration of unused Azure services, which was slow on a new subscription. `Microsoft.Network` must already be registered.

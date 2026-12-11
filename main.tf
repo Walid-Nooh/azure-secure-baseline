@@ -13,8 +13,8 @@ provider "azurerm" {
 }
 
 resource "azurerm_resource_group" "main" {
-  name     = "rg-secure-baseline"
-  location = "uksouth"
+  name     = var.resource_group_name
+  location = var.location
 
   tags = {
     project = "azure-secure-baseline"
@@ -24,21 +24,21 @@ resource "azurerm_virtual_network" "main" {
   name                = "vnet-baseline"
   location            = azurerm_resource_group.main.location
   resource_group_name = azurerm_resource_group.main.name
-  address_space       = ["10.0.0.0/16"]
+  address_space       = var.vnet_address_space
 }
 
 resource "azurerm_subnet" "app" {
   name                 = "snet-app"
   resource_group_name  = azurerm_resource_group.main.name
   virtual_network_name = azurerm_virtual_network.main.name
-  address_prefixes     = ["10.0.1.0/24"]
+  address_prefixes     = [var.app_subnet_prefix]
 }
 
 resource "azurerm_subnet" "mgmt" {
   name                 = "snet-mgmt"
   resource_group_name  = azurerm_resource_group.main.name
   virtual_network_name = azurerm_virtual_network.main.name
-  address_prefixes     = ["10.0.2.0/24"]
+  address_prefixes     = [var.mgmt_subnet_prefix]
 }
 resource "azurerm_network_security_group" "app" {
   name                = "nsg-app"
@@ -53,7 +53,7 @@ resource "azurerm_network_security_group" "app" {
     protocol                   = "Tcp"
     source_port_range          = "*"
     destination_port_range     = "22"
-    source_address_prefix      = "10.0.2.0/24"
+    source_address_prefix      = var.mgmt_subnet_prefix
     destination_address_prefix = "*"
   }
 
