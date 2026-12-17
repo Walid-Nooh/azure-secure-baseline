@@ -92,13 +92,13 @@ The outputs are the resource group name, the VNet name, and the app and manageme
 ## Design notes
 
 - **Provider registration:** the provider block sets `resource_provider_registrations = "none"`. Automatic registration of unused Azure services was slow on a new subscription, so `Microsoft.Network` is registered separately.
-- **State:** the state file is currently local and excluded from Git.
+- **State:** stored in a private Azure Storage account, in its own resource group so `terraform destroy` can't remove it. Access uses Entra ID sign-in with shared keys disabled, and versioning keeps older copies. To run your own copy, change the storage account name in `backend.tf`.
 - **Subscription ID:** passed through an environment variable, not stored in the code.
-- **Cost:** the resources in this version are free to run.
+- **Cost:** the network resources are free to run. State storage costs pennies a month.
 
 ## Roadmap
 
-- [ ] Remote state in Azure Storage
+- [x] Remote state in Azure Storage
 - [ ] GitHub Actions pipeline: format, validate, security scan and plan on each pull request, with approval before apply
 - [ ] Reusable network module with `terraform test`
 - [ ] Azure Policy and Log Analytics
