@@ -1,43 +1,70 @@
 # Azure Secure Baseline
 
-A small, secure Azure network built entirely with Terraform. It is a portfolio project to practise infrastructure as code, Azure networking and basic network security.
+A secure Azure network, defined in Terraform and repeatable from code. The app subnet accepts SSH from the management subnet only, and all other inbound traffic is denied.
 
-## What it builds
+I first built it by hand to understand each part, then rebuilt it as code, checked the rules, destroyed it and recreated it from scratch.
+
+**Skills shown:** Terraform, Azure networking, network security groups, Azure CLI, Git
+
+## Architecture
+
+```mermaid
+flowchart LR
+    other["Any other source"]
+    subgraph vnet["vnet-baseline (10.0.0.0/16)"]
+        mgmt["snet-mgmt<br/>10.0.2.0/24<br/>nsg-mgmt"]
+        app["snet-app<br/>10.0.1.0/24<br/>nsg-app"]
+    end
+    mgmt -->|"TCP 22 allowed"| app
+    other -.->|"denied"| app
+```
 
 | Resource | Name | Purpose |
 |---|---|---|
-| Resource group | `rg-secure-baseline` | Container for everything in the project (UK South) |
+| Resource group | `rg-secure-baseline` | Holds everything in the project (UK South) |
 | Virtual network | `vnet-baseline` | Private network, `10.0.0.0/16` |
 | Subnet | `snet-app` | Application tier, `10.0.1.0/24` |
 | Subnet | `snet-mgmt` | Management tier, `10.0.2.0/24` |
-| Network security group | `nsg-app` | Firewall rules for the app subnet |
-| Network security group | `nsg-mgmt` | Default rules for the management subnet |
+| Network security group | `nsg-app` | Custom rules for the app subnet |
+| Network security group | `nsg-mgmt` | Azure default rules for the management subnet |
 
-Each NSG is attached to its own subnet.
+Each NSG is attached to its own subnet. With the two attachments, Terraform manages 8 resources.
 
 ## Security design
 
-`nsg-app` only accepts inbound traffic from the management subnet:
+Inbound rules on `nsg-app`:
 
 | Priority | Name | Action | Port | Source |
 |---|---|---|---|---|
 | 100 | Allow-From-Mgmt | Allow | TCP 22 (SSH) | `10.0.2.0/24` |
 | 4000 | Deny-All-Inbound | Deny | Any | Any |
 
-Rules are checked from the lowest priority number upwards, and the first match wins. SSH from the management subnet is allowed, and all other inbound traffic to the app subnet is denied.
+Rules are checked from the lowest priority number upwards, and the first match wins.
 
-## Requirements
+**Why add a deny rule when Azure already has one?** Azure's default rules allow all traffic inside the virtual network. Without `Deny-All-Inbound`, the management subnet could reach the app subnet on any port, not just SSH.
 
-- An Azure subscription
-- [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli)
-- [Terraform](https://developer.hashicorp.com/terraform/install) 1.x
-- Provider: `hashicorp/azurerm` `~> 4.0`
+## How I checked it
+
+- Inspected the deployed NSG rules with Azure CLI
+- Destroyed the environment and rebuilt it from code (8 resources added)
+- Moved fixed values into variables, then confirmed `terraform plan` reported `No changes`
+
+To inspect the rules yourself:
+
+```powershell
+az network nsg rule list --resource-group rg-secure-baseline --nsg-name nsg-app --output table
+```
+
+There is no VM yet, so these checks cover the configuration rather than live traffic.
 
 ## How to use
+
+You need an Azure subscription, [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) and [Terraform](https://developer.hashicorp.com/terraform/install) 1.x. The project uses the `hashicorp/azurerm` provider, `~> 4.0`.
 
 ```powershell
 az login
 $env:ARM_SUBSCRIPTION_ID = (az account show --query id -o tsv)
+az provider register --namespace Microsoft.Network
 terraform init
 terraform validate
 terraform plan
@@ -60,20 +87,19 @@ terraform destroy
 | `app_subnet_prefix` | `10.0.1.0/24` | App subnet range |
 | `mgmt_subnet_prefix` | `10.0.2.0/24` | Management subnet range, and the only source allowed to SSH to the app subnet |
 
-## Outputs
+The outputs are the resource group name, the VNet name, and the app and management subnet IDs.
 
-The configuration outputs the resource group name, VNet name, and the app and management subnet IDs.
+## Design notes
 
-## Notes
+- **Provider registration:** the provider block sets `resource_provider_registrations = "none"`. Automatic registration of unused Azure services was slow on a new subscription, so `Microsoft.Network` is registered separately.
+- **State:** the state file is currently local and excluded from Git.
+- **Subscription ID:** passed through an environment variable, not stored in the code.
+- **Cost:** the resources in this version are free to run.
 
-- The provider block sets `resource_provider_registrations = "none"`. This skips automatic registration of unused Azure services, which was slow on a new subscription. `Microsoft.Network` must already be registered.
-- The state file is stored locally and is excluded from Git. A team setup would use remote state.
-- Everything in this project is free to run. Gateways, firewalls, public IPs and VMs are not free, and are not part of this project.
-- The subscription ID is passed through an environment variable and is not stored in the code.
+## Roadmap
 
-## What I learned
-
-- Writing and reading Terraform plans before applying
-- How Terraform builds resources in dependency order
-- How NSG priorities and rules work
-- Rebuilding a manually built environment as code
+- [ ] Remote state in Azure Storage
+- [ ] GitHub Actions pipeline: format, validate, security scan and plan on each pull request, with approval before apply
+- [ ] Reusable network module with `terraform test`
+- [ ] Azure Policy and Log Analytics
+- [ ] Private Linux VM with no public IP
