@@ -26,3 +26,8 @@ jobs:
 
       - name: Validate
         run: terraform validate
+
+      - name: Security scan
+        run: |
+          pipx install checkov
+          checkov --directory . --framework terraform --compact
