@@ -1,10 +1,10 @@
 # Azure Secure Baseline
-
+![Terraform checks](https://github.com/Walid-Nooh/azure-secure-baseline/actions/workflows/terraform.yml/badge.svg)
 A secure Azure network, defined in Terraform and repeatable from code. The app subnet accepts SSH from the management subnet only, and all other inbound traffic is denied.
 
 I first built it by hand to understand each part, then rebuilt it as code, checked the rules, destroyed it and recreated it from scratch.
 
-**Skills shown:** Terraform, Azure networking, network security groups, Azure CLI, Git
+**Skills shown:** Terraform, Azure networking, network security groups, Azure Storage, GitHub Actions, Checkov, Azure CLI, Git
 
 ## Architecture
 
@@ -56,7 +56,20 @@ az network nsg rule list --resource-group rg-secure-baseline --nsg-name nsg-app 
 ```
 
 There is no VM yet, so these checks cover the configuration rather than live traffic.
+## Pipeline
 
+Every pull request runs a GitHub Actions workflow (`.github/workflows/terraform.yml`):
+
+| Step | What it checks |
+|---|---|
+| `terraform fmt -check` | Code follows Terraform's standard formatting |
+| `terraform init -backend=false` | Providers download, without needing Azure access |
+| `terraform validate` | The configuration is valid |
+| Checkov | Known risky settings, such as SSH or RDP open to the internet |
+
+The workflow can only read the repository. Changes reach `main` through pull requests, and the checks must pass before merging.
+
+**Checkov result:** 50 passed, 0 failed. A pass doesn't cover everything. Checkov can't see missing controls (there are no NSG flow logs yet), changes made outside Terraform, or whether a rule matches the intended design.
 ## How to use
 
 You need an Azure subscription, [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) and [Terraform](https://developer.hashicorp.com/terraform/install) 1.x. The project uses the `hashicorp/azurerm` provider, `~> 4.0`.
