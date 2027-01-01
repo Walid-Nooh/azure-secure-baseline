@@ -7,6 +7,13 @@ on:
 
 permissions:
   contents: read
+  id-token: write
+
+env:
+  ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+  ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  ARM_USE_OIDC: true
 
 jobs:
   check:
@@ -21,8 +28,8 @@ jobs:
       - name: Check formatting
         run: terraform fmt -check
 
-      - name: Initialise without Azure state
-        run: terraform init -backend=false
+      - name: Initialise with Azure state
+        run: terraform init -input=false
 
       - name: Validate
         run: terraform validate
@@ -31,3 +38,6 @@ jobs:
         run: |
           pipx install checkov
           checkov --directory . --framework terraform --compact
+
+      - name: Plan
+        run: terraform plan -input=false -lock-timeout=60s
